@@ -4,7 +4,6 @@
     "slug": "expo-go",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/react-logo.png",
     "scheme": "expogo",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -12,34 +11,15 @@
       "supportsTablet": true
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/react-logo.png",
-        "backgroundImage": "./assets/images/react-logo.png",
-        "monochromeImage": "./assets/images/react-logo.png"
-      },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.danielbarbera1.expogo"
     },
     "web": {
-      "output": "static",
-      "favicon": "./assets/images/react-logo.png"
+      "output": "static"
     },
     "plugins": [
-      "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/images/react-logo.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
-        }
-      ]
+      "expo-router"
     ],
     "experiments": {
       "typedRoutes": true,
