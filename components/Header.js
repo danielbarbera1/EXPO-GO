@@ -1,7 +1,7 @@
-// src/components/Header.js
+// components/Header.js
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { theme } from '../constants/theme';
+import { theme } from '@/constants/theme';
 
 export default function Header({ title, taskCount, onAddPress }) {
   return (

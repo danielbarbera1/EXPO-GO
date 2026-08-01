@@ -1,4 +1,4 @@
-// src/components/TaskModal.js
+// components/TaskModal.js
 import React, { useState } from 'react';
 import {
   Modal,
@@ -11,7 +11,7 @@ import {
   Platform,
   Pressable,
 } from 'react-native';
-import { theme } from '../constants/theme';
+import { theme } from '@/constants/theme';
 
 export default function TaskModal({ visible, onClose, onAdd }) {
   const [text, setText] = useState('');

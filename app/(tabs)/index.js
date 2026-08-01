@@ -1,115 +1,163 @@
 /**
- * EJERCICIO 08: TODO App - Transición (Modales y UX)
- * 
- * Este ejercicio sirve como puente entre la modularización básica (07) 
- * y la arquitectura profesional (08b).
- * 
- * CONCEPTOS CLAVE INTRODUCIDOS:
- * 1. Componente Modal: Aprendemos a ocultar la interfaz de entrada tras un botón
- *    para limpiar la pantalla principal.
- * 2. Estado de Visibilidad: Controlamos cuándo se muestra u oculta el modal (true/false).
- * 3. Empty State: Manejamos visualmente el caso en que la lista está vacía.
- * 4. Integración de Temas: Uso de un objeto centralizado de colores (theme).
+ * TODO App - Nivel Profesional (Arquitectura & UX)
+ *
+ * CONCEPTOS APLICADOS:
+ * 1. useCallback: Memoización de funciones para evitar re-renderizados innecesarios.
+ * 2. Arquitectura de Temas: Constantes centralizadas para mantener la identidad visual.
+ * 3. Modales de Confirmación: Flujo de seguridad antes de borrar.
+ * 4. Adaptabilidad de Plataforma: Lógica específica para Web y Móvil.
  */
 
-import React, { useState } from 'react';
-import { 
-  StyleSheet, 
-  FlatList, 
-  View 
+import React, { useState, useCallback } from 'react';
+import {
+  StyleSheet,
+  FlatList,
+  Platform,
+  Keyboard,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
-// Importación de componentes especializados
-import Header from './src/components/Header';
-import TaskItem from './src/components/TaskItem';
-import Footer from './src/components/Footer';
-import EmptyState from './src/components/EmptyState';
-import TaskModal from './src/components/TaskModal';
+// Componentes organizados en la carpeta /components de la raíz del proyecto
+import Header from '@/components/Header';
+import TaskItem from '@/components/TaskItem';
+import Footer from '@/components/Footer';
+import EmptyState from '@/components/EmptyState';
+import DeleteConfirmModal from '@/components/DeleteConfirmModal';
+import TaskModal from '@/components/TaskModal';
 
-// Constantes de estilo centralizadas
-import { theme } from './src/constants/theme';
+// Sistema de diseño centralizado
+import { theme } from '@/constants/theme';
 
-// Definición de la estructura de datos para una Tarea (JS: sin tipos)
-
-export default function App() {
-  /**
-   * 1. ESTADO DE LA LISTA
-   * Mantiene el arreglo de tareas que se muestran en el FlatList.
-   */
+export default function HomeScreen() {
+  // Estado de la lista principal
   const [taskList, setTaskList] = useState([]);
+  // Visibilidad del modal de creación
+  const [addModalVisible, setAddModalVisible] = useState(false);
 
   /**
-   * 2. ESTADO DEL MODAL
-   * Un booleano que determina si el TaskModal está abierto o cerrado.
+   * ESTADO DE ELIMINACIÓN
+   * Agrupamos la información del modal de borrado en un solo objeto de estado.
    */
-  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [deleteModal, setDeleteModal] = useState({
+    visible: false,
+    taskId: '',
+    taskName: '',
+  });
 
   /**
-   * 3. FUNCIÓN PARA AGREGAR TAREA
-   * Esta función se pasa al TaskModal. Cuando el usuario confirma una nueva tarea,
-   * el modal llama a esta función con el texto ingresado.
+   * OPTIMIZACIÓN: useCallback
+   * Las referencias de estas funciones no cambian entre renderizados,
+   * evitando re-renderizados innecesarios en componentes hijos.
    */
-  const handleAddTask = (taskTitle) => {
-    const newTask = {
-      id: Date.now().toString(),
-      value: taskTitle,
-    };
-    // Actualizamos la lista y cerramos el modal automáticamente
-    setTaskList((current) => [...current, newTask]);
-    setIsModalVisible(false);
+  const handleAddTask = useCallback((taskTitle) => {
+    setTaskList((current) => [
+      ...current,
+      { id: Date.now().toString(), value: taskTitle },
+    ]);
+  }, []);
+
+  // Abrir modal de confirmación antes de borrar
+  const handleDeleteRequest = useCallback((id, name) => {
+    setDeleteModal({ visible: true, taskId: id, taskName: name });
+  }, []);
+
+  // Borrado definitivo tras confirmar
+  const handleConfirmDelete = useCallback(() => {
+    setTaskList((current) =>
+      current.filter((t) => t.id !== deleteModal.taskId)
+    );
+    setDeleteModal((prev) => ({ ...prev, visible: false }));
+  }, [deleteModal.taskId]);
+
+  /**
+   * Cierre del modal de creación
+   * En Web limpiamos el foco; en Móvil ocultamos el teclado.
+   */
+  const closeAddModal = () => {
+    setAddModalVisible(false);
+    if (Platform.OS === 'web') {
+      setTimeout(() => {
+        const activeElement = document.activeElement;
+        activeElement?.blur?.();
+      }, 50);
+    } else {
+      Keyboard.dismiss();
+    }
   };
 
-  /**
-   * 4. FUNCIÓN PARA ELIMINAR TAREA
-   * Se pasa a cada TaskItem. Al presionar el icono de la papelera,
-   * se filtra la lista para remover el ID correspondiente.
-   */
-  const handleDeleteTask = (id) => {
-    setTaskList((current) => current.filter((task) => task.id !== id));
-  };
+  // Función de renderizado para FlatList
+  const renderTask = ({ item }) => (
+    <TaskItem
+      id={item.id}
+      value={item.value}
+      onDelete={(id) => handleDeleteRequest(id, item.value)}
+    />
+  );
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.container}>
-        
-        {/* ENCABEZADO: Muestra el conteo y recibe la acción para abrir el modal */}
+
+        {/* HEADER: muestra el título y dispara la acción de añadir */}
         <Header
           taskCount={taskList.length}
-          onAddPress={() => setIsModalVisible(true)}
+          onAddPress={() => setAddModalVisible(true)}
           title="Mis Tareas"
         />
 
-        {/* LISTA O ESTADO VACÍO: Renderizado condicional basado en la longitud de la lista */}
-        <View style={styles.listContainer}>
-          {taskList.length === 0 ? (
-            <EmptyState />
-          ) : (
-            <FlatList
-              data={taskList}
-              renderItem={({ item }) => (
+        {/**
+         * RENDERIZADO CONDICIONAL POR PLATAFORMA
+         * Web → ScrollView + map (mejor fluidez en navegadores)
+         * Móvil → FlatList (mejor gestión de memoria)
+         */}
+        {Platform.OS === 'web' ? (
+          <ScrollView
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {taskList.length === 0 ? (
+              <EmptyState />
+            ) : (
+              taskList.map((item) => (
                 <TaskItem
+                  key={item.id}
                   id={item.id}
                   value={item.value}
-                  onDelete={handleDeleteTask}
+                  onDelete={(id) => handleDeleteRequest(id, item.value)}
                 />
-              )}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.listContent}
-              showsVerticalScrollIndicator={false}
-            />
-          )}
-        </View>
+              ))
+            )}
+          </ScrollView>
+        ) : (
+          <FlatList
+            data={taskList}
+            renderItem={renderTask}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            ListEmptyComponent={EmptyState}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
 
-        {/* PIE DE PÁGINA: Identificador de versión para el estudiante */}
-        <Footer version="v0.8" subtitle="Fase de Transición: Modales" />
+        {/* PIE DE PÁGINA */}
+        <Footer version="v3.b" subtitle="Architecture & Themes" />
 
-        {/* MODAL: Componente que encapsula el TextInput. Solo se muestra si isModalVisible es true */}
+        {/* MODAL DE CREACIÓN */}
         <TaskModal
-          visible={isModalVisible}
-          onClose={() => setIsModalVisible(false)}
+          visible={addModalVisible}
+          onClose={closeAddModal}
           onAdd={handleAddTask}
+        />
+
+        {/* MODAL DE CONFIRMACIÓN DE BORRADO */}
+        <DeleteConfirmModal
+          visible={deleteModal.visible}
+          taskName={deleteModal.taskName}
+          onCancel={() => setDeleteModal((prev) => ({ ...prev, visible: false }))}
+          onConfirm={handleConfirmDelete}
         />
 
         <StatusBar style="light" />
@@ -118,17 +166,17 @@ export default function App() {
   );
 }
 
-// Estilos utilizando el sistema de temas para consistencia visual
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
   },
-  listContainer: {
+  list: {
     flex: 1,
   },
   listContent: {
     paddingHorizontal: 24,
-    paddingBottom: 40,
+    paddingBottom: 20,
+    flexGrow: 1,
   },
 });

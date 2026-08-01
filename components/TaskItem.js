@@ -1,7 +1,7 @@
-// src/components/TaskItem.js
+// components/TaskItem.js
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { theme } from '../constants/theme';
+import { theme } from '@/constants/theme';
 
 export default function TaskItem({ id, value, onDelete }) {
   return (
